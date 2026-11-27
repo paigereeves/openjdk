@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 
-echo $1 $2
+echo $1
 if [ -e "$PWD/build/linux-x86_64-server-release" ]; then
     make clean CONF=linux-x86_64-server-release
 fi
@@ -25,5 +25,5 @@ sh configure --disable-warnings-as-errors --with-debug-level=$OPENJDK_DEBUG_LEVE
 make CONF=$OPENJDK_CONFIG THIRD_PARTY_HEAP=$BINDING_OPENJDK_DIR images
 
 echo "Run following commands to push to lynx"
-echo "rsync -a build/linux-x86_64-server-release paiger@lynx.moma:~/build/$2/"
+echo "rsync -a build/linux-x86_64-server-release paiger@lynx.moma:~/build/$1/"
 

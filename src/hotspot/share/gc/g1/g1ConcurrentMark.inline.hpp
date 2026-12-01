@@ -270,8 +270,8 @@ inline void G1CMTask::record_ref_dist(T* p, oop obj, size_t* hist) {
   uintptr_t const obj_addr = cast_from_oop<uintptr_t>(obj);
   uintptr_t const p_addr = p2i(p);
   bool const backward = obj_addr < p_addr;
-  uintptr_t const mag = backward ? p_addr - obj_addr : obj_addr - p_addr;
-  uint const log2 = (mag == 0) ? 0 : (uint)log2i(mag);
+  uintptr_t const dist = backward ? p_addr - obj_addr : obj_addr - p_addr;
+  uint const log2 = (uint)log2i(dist);
   uint bucket;
   if (backward) {
     if (log2 >= 34) {
@@ -296,18 +296,16 @@ inline bool G1CMTask::deal_with_reference(T* p) {
   
   if (_record_ref_dist) {
     record_ref_dist(p, obj, _all_slots_histogram);
-    if (obj != nullptr &&
-        !_g1h->heap_region_containing(obj)->obj_allocated_since_marking_start(obj) &&
-        !_mark_bitmap->is_marked(obj)) {
-      record_ref_dist(p, obj, _unmarked_slots_histogram);
-    }
   }
 
   if (obj == nullptr) {
     return false;
   }
-
-  return make_reference_grey(obj);
+  bool const newly_marked = make_reference_grey(obj);
+  if (newly_marked && _record_ref_dist) {
+    record_ref_dist(p, obj, _unmarked_slots_histogram);
+  }
+  return newly_marked;
 }
 
 inline void G1ConcurrentMark::raw_mark_in_bitmap(oop obj) {

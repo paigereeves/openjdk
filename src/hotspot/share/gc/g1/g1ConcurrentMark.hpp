@@ -330,8 +330,7 @@ class G1ConcurrentMark : public CHeapObj<mtGC> {
   // Number of completed mark cycles.
   volatile uint           _completed_mark_cycles;
 
-  // True between the start of a concurrent trace (mark_from_roots) and the
-  // point where its reference distance histogram has been printed.
+  // Indicates the most recently recorded histogram (or the one being recorded) has not yet been printed.
   volatile bool           _ref_dist_hist_pending;
 
   // This is set by any task, when an overflow on the global data
@@ -402,10 +401,11 @@ class G1ConcurrentMark : public CHeapObj<mtGC> {
   // Prints all gathered CM-related statistics
   void print_stats();
 
-  // Zero the reference distance histogram of every task and mark it active.
+  // For each task, clear histograms and start recording
   void start_ref_dist_hist();
+  // For each task, stop recording
   void stop_ref_dist_recording();
-  // Print the summed reference distance histogram if it is still active.
+  // If there is a pending histogram, print the sum of all tasks' histograms
   void print_ref_dist_hist(const char* reason);
 
   HeapWord*           finger()       { return _finger;   }
@@ -702,10 +702,10 @@ private:
   // it was decreased).
   size_t                      _real_refs_reached_limit;
 
-  // Histograms of log2 slot to object distance over the concurrent trace
-  // (bucket layout above): every loaded slot, and slots whose target was not
-  // yet marked when the slot was loaded.
+  // Histograms of log2 (slot to object distance) over the concurrent trace
+  // every loaded slot
   size_t                      _all_slots_histogram[RefDistHistBuckets];
+  // slots whose target was not yet marked when the slot was loaded.
   size_t                      _unmarked_slots_histogram[RefDistHistBuckets];
 
   // If true, then the task has aborted for some reason
@@ -813,6 +813,10 @@ public:
   void increment_refs_reached() { ++_refs_reached; }
 
   void clear_ref_dist_hist();
+  // When the global marking stack overflows, global marking data is cleared but bitmap marks remain.
+  // Already marked objects are scanned again.
+  // Reset the all-slots histogram but not the marking histogram.
+  void clear_all_slots_hist_for_restart();
   size_t all_slots_histogram(uint bucket) const      { return _all_slots_histogram[bucket]; }
   size_t unmarked_slots_histogram(uint bucket) const { return _unmarked_slots_histogram[bucket]; }
   // Add one to the bucket of hist for log2 distance p to obj.

@@ -1057,13 +1057,14 @@ void G1ConcurrentMark::mark_from_roots() {
   // perf_ctrl_disable();
   stop_ref_dist_recording();
   if (has_aborted()) {
-    // Aborted by a Full GC that raced with root region scan (nothing traced),
-    // or by shutdown (partial trace). Either way, discard.
+    // We can reach this point without printing the distance histogram if the concurrent trace was aborted by a full GC before the root region scan finished (i.e. nothing traced)
+    // Discard histograms.
     Atomic::release_store(&_ref_dist_hist_pending, false);
   }
   print_stats();
 }
 
+// For each task, clear histograms and start recording
 void G1ConcurrentMark::start_ref_dist_hist() {
   for (uint i = 0; i < _max_num_tasks; ++i) {
     _tasks[i]->clear_ref_dist_hist();
@@ -1072,14 +1073,15 @@ void G1ConcurrentMark::start_ref_dist_hist() {
   Atomic::release_store(&_ref_dist_hist_pending, true);
 }
 
+// For each task, stop recording
 void G1ConcurrentMark::stop_ref_dist_recording() {
   for (uint i = 0; i < _max_num_tasks; ++i) {
     _tasks[i]->set_record_ref_dist(false);
   }
 }
 
+// If there is a pending histogram, print the sum of all tasks' histograms
 void G1ConcurrentMark::print_ref_dist_hist(const char* reason) {
-  // Only one of the end of mark_from_roots() and concurrent_cycle_abort() prints.
   if (!Atomic::cmpxchg(&_ref_dist_hist_pending, true, false)) {
     return;
   }
@@ -2029,7 +2031,8 @@ bool G1ConcurrentMark::concurrent_cycle_abort() {
   // they are done. By telling them to abort, they should complete
   // early.
   perf_ctrl_disable();
-  // No-op unless a concurrent trace is in progress.
+  // The usual call to print_ref_dist_hist is not reached if the concurrent cycle aborts. Call it here instead.
+  // This is a no-op unless a concurrent trace is in progress.
   print_ref_dist_hist("abort for full GC");
   root_region_scan_abort_and_wait();
 
@@ -2199,10 +2202,18 @@ void G1CMTask::reset(G1CMBitMap* mark_bitmap) {
   _mark_stats_cache.reset();
 }
 
+// Clear both histograms
 void G1CMTask::clear_ref_dist_hist() {
   for (uint b = 0; b < RefDistHistBuckets; ++b) {
     _all_slots_histogram[b] = 0;
     _unmarked_slots_histogram[b] = 0;
+  }
+}
+
+// Clear only the all-slots histogram. This is used for restarted marking due to global stack overflow.
+void G1CMTask::clear_all_slots_hist_for_restart() {
+  for (uint b = 0; b < RefDistHistBuckets; ++b) {
+    _all_slots_histogram[b] = 0;
   }
 }
 
@@ -2871,6 +2882,11 @@ void G1CMTask::do_marking_step(double time_target_ms,
       flush_mark_stats_cache();
 
       if (!is_serial) {
+        // If we're restarting, almost everything will be walked again. Reset the all-slots histogram to ensure counts are close to accurate.
+        // Caveat: class loader handles will not be walked again. This is a very small number of loads in a very rare case, so it's fine.
+        if (_cm->concurrent() && _record_ref_dist) {
+          clear_all_slots_hist_for_restart();
+        }
         // If we're executing the concurrent phase of marking, reset the marking
         // state; otherwise the marking state is reset after reference processing,
         // during the remark pause.

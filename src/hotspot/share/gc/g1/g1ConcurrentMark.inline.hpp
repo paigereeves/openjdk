@@ -273,12 +273,18 @@ inline void G1CMTask::record_ref_dist(T* p, oop obj, size_t* hist) {
   uintptr_t const mag = backward ? p_addr - obj_addr : obj_addr - p_addr;
   uint const log2 = (mag == 0) ? 0 : (uint)log2i(mag);
   uint bucket;
-  if (log2 > 34) {
-    bucket = 71;
-  } else if (backward) {
-    bucket = 34 - log2;
+  if (backward) {
+    if (log2 >= 34) {
+      bucket = 0;
+    } else {
+      bucket = 34 - log2;
+    }
   } else {
-    bucket = 35 + log2;
+    if (log2 >= 34) {
+      bucket = 69;
+    } else {
+      bucket = 35 + log2;
+    }
   }
   hist[bucket]++;
 }

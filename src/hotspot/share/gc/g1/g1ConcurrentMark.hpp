@@ -333,9 +333,6 @@ class G1ConcurrentMark : public CHeapObj<mtGC> {
   // True between the start of a concurrent trace (mark_from_roots) and the
   // point where its reference distance histogram has been printed.
   volatile bool           _ref_dist_hist_pending;
-  // Output file for the reference distance histogram, opened in the constructor
-  // when print_dist_hist_to_file is set; nullptr otherwise.
-  fileStream*             _ref_dist_out;
 
   // This is set by any task, when an overflow on the global data
   // structures is detected
@@ -634,11 +631,12 @@ private:
 // A class representing a marking task.
 class G1CMTask : public TerminatorTerminator {
 public:
-  // Buckets 0-34: obj below p, 34 - log2(p - obj)
-  // Buckets 35-69: obj above p, 35 + log2(obj - p)
+  // Bucket 0: obj below p, |obj - p| >= 2^34
+  // Buckets 1-34: obj below p, 34 - log2(p - obj)
+  // Buckets 35-68: obj above p, 35 + log2(obj - p)
+  // Bucket 69: obj above p, |obj - p| >= 2^34
   // Bucket 70: null
-  // Bucket 71: |obj - p| >= 2^35
-  static const uint RefDistHistBuckets = 72;
+  static const uint RefDistHistBuckets = 71;
   bool _record_ref_dist;
   void set_record_ref_dist(bool v) { _record_ref_dist = v; }
 

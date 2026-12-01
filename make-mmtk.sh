@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 
-echo "Building MMTk using PGO (MMTK_PLAN=$1). Name: $2
+echo "Building MMTk using PGO (MMTK_PLAN=$1). Name: $2"
 if [ -e "$PWD/build/linux-x86_64-server-release" ]; then
     make clean CONF=linux-x86_64-server-release
 fi

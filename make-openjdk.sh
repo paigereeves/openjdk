@@ -19,5 +19,5 @@ fi
 echo "push to lynx..."
 echo "rsync -a build/linux-x86_64-server-release paiger@lynx.moma:~/build/$1/"
 echo "making objdump..."
-objdump -dSCl build/linux-x86_64-server-release/jdk/lib/server/libjvm.so &> ../objdump/"$1".txt
+objdump -dSCl build/linux-x86_64-server-release/images/jdk/lib/server/libjvm.so &> ../objdump/"$1".txt
 echo "rsync ../objdump/$1.txt paiger@lynx.moma:~/objdump/"

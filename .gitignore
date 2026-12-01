@@ -23,3 +23,8 @@ NashornProfile.txt
 /.cproject
 /compile_commands.json
 /.cache
+/output/
+/minheap-iters-logs/
+/logs/
+/make/output/
+/sunflow-tests/
